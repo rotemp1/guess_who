@@ -90,22 +90,43 @@ class AnalizeNetwork:
             pcapng = dpkt.pcapng.Reader(f)
             for ts, packet in pcapng:
                 eth = dpkt.ethernet.Ethernet(packet)
-                src_ip = du.inet_to_str(eth.data.src)
-                dst_ip = du.inet_to_str(eth.data.dst) 
+                ip_field = eth.data
+                src_ip = du.inet_to_str(ip_field.src)
+                dst_ip = du.inet_to_str(ip_field.dst) 
                 if src_ip == ip:
-                    ip_dict =  {"ip":ip, "mac":mac_to_str(eth.src), "ttl":eth.data.ttl}
+                    ip_dict =  {"ip":ip, "mac":mac_to_str(eth.src), "ttl":ip_field.ttl}
+                    if isinstance(ip_field.data, dpkt.icmp.ICMP):
+                        icmp = ip_field.data
+                        ip_dict["icmp.code"] = icmp.code
+                        ip_dict["icmp.data"] = icmp.data
+                        ip_dict["icmp"] = icmp
                 if dst_ip == ip:
                     ip_dict["mac"] = mac_to_str(eth.dst)
         return ip_dict
 
     def guess_os(self, device_info):
         """returns a guessed OS for this device"""
-        #if "ttl" not in device_info:
-        #    return "unknown"
+        if "ttl" not in device_info:
+            if "icmp" in device_info:
+                #also windows start with abc.. and linux does not
+                #icmp_data = device_info["icmp"][4:]
+                if len(device_info["icmp"]) ==40:
+                    return "windows"
+                if len(device_info["icmp"]) == 64:
+                    return "linux or mac"
+            else:
+                return "unknown"
+
+            return "unknown"
         if device_info["ttl"] == 64:
             return "linux or mac"
         if device_info["ttl"] == 128:
             return "windows"
+        if "icmp" in device_info:
+            if len(device_info["icmp"]) ==40:
+                return "windows"
+            if len(device_info["icmp"]) == 64:
+                return "linux or mac"
         return "unknown"
 
     def get_info(self):
@@ -131,7 +152,7 @@ class AnalizeNetwork:
 
 
 
-chapter_one = AnalizeNetwork('pcap-01.pcapng')
+chapter_one = AnalizeNetwork('pcap-02.pcapng')
 ip_ls = chapter_one.get_ips()
 for ip in ip_ls:
     info = chapter_one.get_info_ny_ip(ip)
