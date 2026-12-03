@@ -100,6 +100,16 @@ class AnalizeNetwork:
                         ip_dict["icmp.code"] = icmp.code
                         ip_dict["icmp.data"] = icmp.data
                         ip_dict["icmp"] = icmp
+                    if ip_field.p ==dpkt.ip.IP_PROTO_TCP:
+                        tcp = ip_field.data
+                        ip_dict["tcp.sport"] = tcp.sport
+                        ip_dict["tcp.dport"] = tcp.dport
+                        ip_dict["tcp"] = tcp
+                    elif ip.p == dpkt.ip.IP_PROTO_UDP:
+                        udp = ip_field.data
+                        ip_dict["udp.sport"] = udp.sport
+                        ip_dict["udp.dport"] = udp.dport
+                        ip_dict["udp"] = udp
                 if dst_ip == ip:
                     ip_dict["mac"] = mac_to_str(eth.dst)
         return ip_dict
@@ -128,13 +138,31 @@ class AnalizeNetwork:
             if len(device_info["icmp"]) == 64:
                 return "linux or mac"
         return "unknown"
+    def get_service(self, mini_dict):
+        """return whether are you a client or a server"""
+        if "tcp" in mini_dict:
+            if mini_dict["tcp.sport"] < 10000:
+                return "server"
+            else:
+                return "client"
+        if "udp" in mini_dict:
+            if mini_dict["udp.sport"] < 10000:
+                return "server"
+            else:
+                return "client"
+        else:
+            return "unknown"
+        
+
 
     def get_info(self):
         info_ls = []
-        macs_ls = self.get_macs()
-        for mac in macs_ls:
-            mini_dict = self.get_info_by_mac(mac)
-            vendor = self.get_url_from_mac(mac)
+        ips_ls = self.get_ips()
+        for ip in ips_ls:
+            mini_dict = self.get_info_ny_ip(ip)
+            vendor = self.get_url_from_mac(mini_dict["mac"])
+            #get who am i - server or client
+            mini_dict["service"]  = self.get_service(mini_dict)
             if vendor == -1:
                 vendor = "none"
             mini_dict["vendor"] = vendor
@@ -152,8 +180,11 @@ class AnalizeNetwork:
 
 
 
-chapter_one = AnalizeNetwork('pcap-02.pcapng')
+chapter_one = AnalizeNetwork('pcap-03.pcapng')
 ip_ls = chapter_one.get_ips()
+infos = chapter_one.get_info()
+for info in infos:
+    print(info)
 for ip in ip_ls:
     info = chapter_one.get_info_ny_ip(ip)
     print(f"{ip}, OS is most possibly {chapter_one.guess_os(info)}")
