@@ -85,18 +85,29 @@ class AnalizeNetwork:
 
 
     def get_info_ny_ip(self, ip):
-        ip_dict = {}
+        ip_dict = {"ip":ip}
         with open(self.file_path, "rb") as f:
             pcapng = dpkt.pcapng.Reader(f)
             for ts, packet in pcapng:
                 eth = dpkt.ethernet.Ethernet(packet)
-                src_ip = eth.data.src
-                dst_ip = eth.data.dst
+                src_ip = du.inet_to_str(eth.data.src)
+                dst_ip = du.inet_to_str(eth.data.dst) 
                 if src_ip == ip:
-                    ip_dict =  {"ip":ip, "mac":mac_to_str(eth.src)}
+                    ip_dict =  {"ip":ip, "mac":mac_to_str(eth.src), "ttl":eth.data.ttl}
                 if dst_ip == ip:
-                    ip_dict =  {"ip":ip, "mac":mac_to_str(eth.dst)}
+                    ip_dict["mac"] = mac_to_str(eth.dst)
         return ip_dict
+
+    def guess_os(self, device_info):
+        """returns a guessed OS for this device"""
+        #if "ttl" not in device_info:
+        #    return "unknown"
+        if device_info["ttl"] == 64:
+            return "linux or mac"
+        if device_info["ttl"] == 128:
+            return "windows"
+        return "unknown"
+
     def get_info(self):
         info_ls = []
         macs_ls = self.get_macs()
@@ -108,6 +119,7 @@ class AnalizeNetwork:
             mini_dict["vendor"] = vendor
             info_ls.append(mini_dict)
         return info_ls
+    
 
 
 
@@ -119,7 +131,8 @@ class AnalizeNetwork:
 
 
 
-chapter_one = AnalizeNetwork('pcap-00.pcapng')
-ans = chapter_one.get_info()
-for dc in ans:
-    print(dc)
+chapter_one = AnalizeNetwork('pcap-01.pcapng')
+ip_ls = chapter_one.get_ips()
+for ip in ip_ls:
+    info = chapter_one.get_info_ny_ip(ip)
+    print(f"{ip}, OS is most possibly {chapter_one.guess_os(info)}")
